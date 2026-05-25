@@ -228,9 +228,13 @@
         auto_filled: c.auto_filled, notes: c.notes,
       })),
     };
+    // NOTE: Content-Type must be "text/plain" (or omitted) to avoid browser CORS
+    // preflight. Apps Script Web App doesn't handle OPTIONS preflight, so we send
+    // the JSON as a plain-text body — Apps Script's `e.postData.contents` still
+    // contains the raw string regardless of MIME, and we JSON.parse it server-side.
     const resp = await fetch(C.APPS_SCRIPT_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(body),
       redirect: "follow",
     });
