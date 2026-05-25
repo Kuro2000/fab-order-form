@@ -39,6 +39,110 @@
   document.getElementById("btn-back-welcome").addEventListener("click", () => show("welcome"));
   document.getElementById("btn-back-cards").addEventListener("click", () => show("cards"));
 
+  const DOMAIN_RE = /^https?:\/\/([^/]*\.)?(tokyofab\.com|girafull\.co\.jp|blackfrog\.jp)\//i;
+
+  async function fetchPrice(url) {
+    const u = `${C.WORKER_URL}/price?url=${encodeURIComponent(url)}`;
+    const resp = await fetch(u);
+    if (!resp.ok) throw new Error(`worker_http_${resp.status}`);
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || "parse_failed");
+    return data;
+  }
+
+  function renderCart() {
+    const list = document.getElementById("cart-list");
+    list.innerHTML = state.cards.map((c, i) => `
+      <div class="cart-row">
+        <div class="top">
+          <div class="name">${escapeHtml(c.card_name || "(chưa có tên)")}</div>
+          <button class="ghost" data-rm="${i}">✕</button>
+        </div>
+        <div class="meta-small">
+          <span class="badge">${c.site}</span>
+          <span class="badge">${c.card_type || "?"}</span>
+          ${c.auto_filled ? "" : '<span class="badge manual">manual</span>'}
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div style="flex:1">
+            <label>JPY/card</label>
+            <input type="number" min="1" max="200000" value="${c.unit_price_jpy}" data-price="${i}">
+          </div>
+          <div style="flex:1">
+            <label>Qty</label>
+            <input type="number" min="1" max="100" value="${c.qty}" data-qty="${i}">
+          </div>
+          <div style="flex:1.5;text-align:right">
+            <label>Subtotal VND</label>
+            <div style="padding:10px 0;font-weight:600">
+              ${(c.qty * c.unit_price_jpy * C.FX_QUOTED).toLocaleString("vi-VN")} ₫
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join("");
+    const jpy = state.cards.reduce((a, c) => a + c.qty * c.unit_price_jpy, 0);
+    const vnd = jpy * C.FX_QUOTED + (state.cards.length > 0 ? C.SHIP_FEE_VND : 0);
+    document.getElementById("cart-total").innerHTML =
+      `Tổng JPY: ${jpy.toLocaleString("en-US")} · Ship: ${C.SHIP_FEE_VND.toLocaleString("vi-VN")} ₫
+       <br>Tổng VND: <span style="color:#2563eb">${vnd.toLocaleString("vi-VN")} ₫</span>`;
+    document.getElementById("btn-to-pay").disabled = state.cards.length === 0;
+    list.querySelectorAll("[data-rm]").forEach((b) =>
+      b.addEventListener("click", () => { state.cards.splice(+b.dataset.rm, 1); renderCart(); }));
+    list.querySelectorAll("[data-price]").forEach((i) =>
+      i.addEventListener("input", () => {
+        state.cards[+i.dataset.price].unit_price_jpy = Math.max(1, parseInt(i.value, 10) || 1);
+        renderCart();
+      }));
+    list.querySelectorAll("[data-qty]").forEach((i) =>
+      i.addEventListener("input", () => {
+        state.cards[+i.dataset.qty].qty = Math.max(1, parseInt(i.value, 10) || 1);
+        renderCart();
+      }));
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (m) => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+
+  document.getElementById("btn-add-card").addEventListener("click", async () => {
+    const inp = document.getElementById("inp-url");
+    const err = document.getElementById("err-url");
+    const url = inp.value.trim();
+    err.classList.add("hidden");
+    if (!DOMAIN_RE.test(url)) {
+      err.textContent = "URL phải thuộc tokyofab.com, girafull.co.jp, hoặc blackfrog.jp.";
+      err.classList.remove("hidden");
+      return;
+    }
+    const site = url.match(DOMAIN_RE)[2].split(".")[0]; // tokyofab|girafull|blackfrog
+    const btn = document.getElementById("btn-add-card");
+    btn.disabled = true; btn.textContent = "Đang lấy giá...";
+    try {
+      const data = await fetchPrice(url);
+      state.cards.push({
+        url, site: data.site, card_name: data.name, card_type: data.card_type,
+        qty: 1, unit_price_jpy: data.jpy, auto_filled: true, notes: "",
+      });
+    } catch (e) {
+      // Fallback: add row with manual price entry needed
+      state.cards.push({
+        url, site, card_name: "", card_type: "",
+        qty: 1, unit_price_jpy: 0, auto_filled: false, notes: `autofill failed: ${e.message}`,
+      });
+      err.textContent = "Không lấy được giá tự động — nhập tay JPY price + tên card bên dưới.";
+      err.classList.remove("hidden");
+    } finally {
+      btn.disabled = false; btn.textContent = "+ Add card";
+      inp.value = "";
+      renderCart();
+    }
+  });
+
+  renderCart();
+
   show("welcome");
   window._state = state; // for debugging
 })();
