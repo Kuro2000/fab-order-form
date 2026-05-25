@@ -143,6 +143,40 @@
 
   renderCart();
 
+  function slugify(s) {
+    return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 15);
+  }
+
+  function grandTotal() {
+    const jpy = state.cards.reduce((a, c) => a + c.qty * c.unit_price_jpy, 0);
+    return jpy * C.FX_QUOTED + (state.cards.length > 0 ? C.SHIP_FEE_VND : 0);
+  }
+
+  document.getElementById("btn-to-pay").addEventListener("click", () => {
+    if (state.cards.length === 0) return;
+    if (state.cards.some((c) => c.unit_price_jpy < 1 || !c.card_name)) {
+      alert("Có card chưa có giá hoặc tên. Vui lòng điền đầy đủ trước khi thanh toán.");
+      return;
+    }
+    const amount = grandTotal();
+    const slug = slugify(state.customer);
+    const memo = `FAB-${state.batchId.replace(/-/g, "")}-${slug}`;
+    const qrUrl = `https://img.vietqr.io/image/${C.BANK.code}-${C.BANK.account}-compact2.png` +
+      `?amount=${amount}&addInfo=${encodeURIComponent(memo)}` +
+      `&accountName=${encodeURIComponent(C.BANK.holder)}`;
+    document.getElementById("qr-img").src = qrUrl;
+    document.getElementById("pay-bank").textContent = C.BANK.code;
+    document.getElementById("pay-account").textContent = C.BANK.account;
+    document.getElementById("pay-holder").textContent = C.BANK.holder;
+    document.getElementById("pay-amount").textContent = `${amount.toLocaleString("vi-VN")} ₫`;
+    document.getElementById("pay-memo").textContent = memo;
+    document.getElementById("pay-summary").innerHTML =
+      `<div><b>Khách:</b> ${escapeHtml(state.customer)}</div>` +
+      `<div><b>Số cards:</b> ${state.cards.reduce((a, c) => a + c.qty, 0)} (${state.cards.length} loại)</div>`;
+    show("pay");
+  });
+
   show("welcome");
   window._state = state; // for debugging
 })();
