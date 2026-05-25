@@ -14,8 +14,21 @@
 
   // Header
   document.getElementById("hdr-title").textContent = `FAB Order — ${state.batchId}`;
-  document.getElementById("hdr-meta").textContent =
-    `FX quoted: ${C.FX_QUOTED} VND/JPY · Ship fee: ${C.SHIP_FEE_VND.toLocaleString("vi-VN")} ₫ / khách`;
+  document.getElementById("hdr-meta").innerHTML =
+    `<div>Tỉ giá hiện tại: <b>${C.FX_QUOTED} VND/JPY</b></div>` +
+    `<div>Phí ship: <b>${C.SHIP_FEE_VND.toLocaleString("vi-VN")} ₫</b></div>`;
+
+  // Whitelist sites from config — build regex + display hint
+  const ALLOWED_SITES = Array.isArray(C.ALLOWED_SITES) && C.ALLOWED_SITES.length > 0
+    ? C.ALLOWED_SITES
+    : ["tokyofab.com", "girafull.co.jp"];
+  const DOMAIN_RE = new RegExp(
+    "^https?://([^/]*\\.)?(" +
+      ALLOWED_SITES.map((s) => s.replace(/\./g, "\\.")).join("|") +
+    ")/", "i"
+  );
+  document.getElementById("hdr-allowed-sites").textContent =
+    "Site hỗ trợ: " + ALLOWED_SITES.join(", ");
 
   function show(id) {
     ["welcome","cards","pay","confirm"].forEach((s) =>
@@ -38,8 +51,6 @@
 
   document.getElementById("btn-back-welcome").addEventListener("click", () => show("welcome"));
   document.getElementById("btn-back-cards").addEventListener("click", () => show("cards"));
-
-  const DOMAIN_RE = /^https?:\/\/([^/]*\.)?(tokyofab\.com|girafull\.co\.jp|blackfrog\.jp)\//i;
 
   async function fetchPrice(url) {
     const u = `${C.WORKER_URL}/price?url=${encodeURIComponent(url)}`;
@@ -113,11 +124,11 @@
     const url = inp.value.trim();
     err.classList.add("hidden");
     if (!DOMAIN_RE.test(url)) {
-      err.textContent = "URL phải thuộc tokyofab.com, girafull.co.jp, hoặc blackfrog.jp.";
+      err.textContent = "URL phải thuộc một trong các site: " + ALLOWED_SITES.join(", ");
       err.classList.remove("hidden");
       return;
     }
-    const site = url.match(DOMAIN_RE)[2].split(".")[0]; // tokyofab|girafull|blackfrog
+    const site = url.match(DOMAIN_RE)[2].split(".")[0]; // tokyofab|girafull|...
     const btn = document.getElementById("btn-add-card");
     btn.disabled = true; btn.textContent = "Đang lấy giá...";
     try {
@@ -171,9 +182,39 @@
     document.getElementById("pay-holder").textContent = C.BANK.holder;
     document.getElementById("pay-amount").textContent = `${amount.toLocaleString("vi-VN")} ₫`;
     document.getElementById("pay-memo").textContent = memo;
-    document.getElementById("pay-summary").innerHTML =
-      `<div><b>Khách:</b> ${escapeHtml(state.customer)}</div>` +
-      `<div><b>Số cards:</b> ${state.cards.reduce((a, c) => a + c.qty, 0)} (${state.cards.length} loại)</div>`;
+    const totalQty = state.cards.reduce((a, c) => a + c.qty, 0);
+    const totalJpy = state.cards.reduce((a, c) => a + c.qty * c.unit_price_jpy, 0);
+    const cardsHtml = state.cards.map((c) => {
+      const subVnd = c.qty * c.unit_price_jpy * C.FX_QUOTED;
+      return `
+        <div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #f3f4f6">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(c.card_name)}</div>
+            <div style="color:#6b7280;font-size:11px;margin-top:2px">
+              <span class="badge">${c.site}</span>
+              ${c.card_type ? `<span class="badge">${escapeHtml(c.card_type)}</span>` : ""}
+              · ${c.qty} × ¥${c.unit_price_jpy.toLocaleString("en-US")}
+            </div>
+          </div>
+          <div style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;font-size:13px">
+            ${subVnd.toLocaleString("vi-VN")} ₫
+          </div>
+        </div>`;
+    }).join("");
+    document.getElementById("pay-summary").innerHTML = `
+      <div style="margin-bottom:6px"><b>Khách:</b> ${escapeHtml(state.customer)}</div>
+      <div style="color:#6b7280;font-size:12px;margin-bottom:10px">
+        ${totalQty} cards (${state.cards.length} loại) · ${totalJpy.toLocaleString("en-US")} JPY
+      </div>
+      <div style="border-top:1px solid #e5e7eb">${cardsHtml}</div>
+      <div style="display:flex;justify-content:space-between;padding:8px 0;color:#6b7280;font-size:13px">
+        <span>Phí ship</span>
+        <span style="font-variant-numeric:tabular-nums">${C.SHIP_FEE_VND.toLocaleString("vi-VN")} ₫</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:10px 0;font-size:16px;font-weight:700;border-top:2px solid #111827">
+        <span>Tổng thanh toán</span>
+        <span style="color:#2563eb;font-variant-numeric:tabular-nums">${amount.toLocaleString("vi-VN")} ₫</span>
+      </div>`;
     show("pay");
   });
 

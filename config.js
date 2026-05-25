@@ -11,4 +11,9 @@ window.FAB_CONFIG = {
   DEFAULT_BATCH_ID: "T5-Main",
   FX_QUOTED: 180,
   SHIP_FEE_VND: 40000,
+  // Whitelist các site khách có thể paste URL. Phải khớp với parsers ở CF Worker
+  // (worker/src/parsers/*.ts) — site nào enable ở đây mà chưa có parser → autofill fail
+  // (fallback manual entry vẫn chạy). Site có parser nhưng không liệt kê ở đây → user không
+  // submit URL site đó được. TODO(user-story): UI để host config sites mà không sửa code.
+  ALLOWED_SITES: ["tokyofab.com", "girafull.co.jp"],
 };
