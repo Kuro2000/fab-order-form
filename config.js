@@ -5,7 +5,7 @@ window.FAB_CONFIG = {
   BANK: {
     code: "TPBank",
     account: "xxxx3623401",
-    holder: "Replace With Host Name",
+    holder: "THAN DUC THANG",
   },
   // batch_id default; can be overridden by ?batch=... URL param
   DEFAULT_BATCH_ID: "T5-Main",
