@@ -177,6 +177,50 @@
     show("pay");
   });
 
+  async function submitOrder() {
+    const body = {
+      batch_id: state.batchId,
+      customer: state.customer,
+      cards: state.cards.map((c) => ({
+        url: c.url, site: c.site, card_name: c.card_name, card_type: c.card_type,
+        qty: c.qty, unit_price_jpy: c.unit_price_jpy,
+        auto_filled: c.auto_filled, notes: c.notes,
+      })),
+    };
+    const resp = await fetch(C.APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      redirect: "follow",
+    });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || "submit_failed");
+    return data.submission_id;
+  }
+
+  document.getElementById("btn-confirm-paid").addEventListener("click", async () => {
+    const btn = document.getElementById("btn-confirm-paid");
+    btn.disabled = true; btn.textContent = "Đang ghi nhận...";
+    show("confirm");
+    document.getElementById("conf-ref").textContent = "Đang lưu...";
+    document.getElementById("conf-err").classList.add("hidden");
+    try {
+      const id = await submitOrder();
+      state.submissionId = id;
+      document.getElementById("conf-ref").textContent = id;
+    } catch (e) {
+      const err = document.getElementById("conf-err");
+      err.innerHTML = `Lưu thất bại: <b>${escapeHtml(e.message)}</b>. ` +
+        `Copy đoạn dưới gửi cho host qua chat:<br><pre>${escapeHtml(JSON.stringify({
+          batch_id: state.batchId, customer: state.customer, cards: state.cards
+        }, null, 2))}</pre>`;
+      err.classList.remove("hidden");
+      document.getElementById("conf-ref").textContent = "(chưa lưu được)";
+    } finally {
+      btn.disabled = false; btn.textContent = "Tôi đã chuyển khoản →";
+    }
+  });
+
   show("welcome");
   window._state = state; // for debugging
 })();
