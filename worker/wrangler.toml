@@ -1,4 +1,4 @@
-name = "fab-price-proxy"
+name = "dcthng"
 main = "src/index.ts"
 compatibility_date = "2026-05-01"
 
