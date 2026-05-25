@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseTokyofab } from "../src/parsers/tokyofab";
+import { parseGirafull } from "../src/parsers/girafull";
 
 const fixture = (name: string) =>
   readFileSync(join(__dirname, "fixtures", name), "utf8");
@@ -16,5 +17,17 @@ describe("parseTokyofab", () => {
     expect(result.jpy).toBe(200);
     expect(result.card_type).toMatch(/JP|EN/);
     expect(result.site).toBe("tokyofab");
+  });
+});
+
+describe("parseGirafull", () => {
+  it("extracts name and JPY price from girafull (Shopify) product page", () => {
+    const html = fixture("girafull-sample.html");
+    const result = parseGirafull(html);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.name).toContain("Ser Boltyn");
+    expect(result.jpy).toBeGreaterThan(0);
+    expect(result.site).toBe("girafull");
   });
 });
