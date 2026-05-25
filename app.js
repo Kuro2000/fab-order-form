@@ -228,14 +228,15 @@
         auto_filled: c.auto_filled, notes: c.notes,
       })),
     };
-    // NOTE: Content-Type must be "text/plain" (or omitted) to avoid browser CORS
-    // preflight. Apps Script Web App doesn't handle OPTIONS preflight, so we send
-    // the JSON as a plain-text body — Apps Script's `e.postData.contents` still
-    // contains the raw string regardless of MIME, and we JSON.parse it server-side.
+    // CORS workaround for Apps Script Web App:
+    // - Apps Script always responds with 302 to googleusercontent.com — cross-origin
+    //   POST redirects trigger CORS preflight in browsers
+    // - Solution: send as application/x-www-form-urlencoded with JSON in `payload` field
+    //   (URLSearchParams body auto-sets this Content-Type, which IS safelisted → no preflight)
+    // - Server-side reads from e.parameter.payload (see Code.gs doPost)
     const resp = await fetch(C.APPS_SCRIPT_URL, {
       method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(body),
+      body: new URLSearchParams({ payload: JSON.stringify(body) }),
       redirect: "follow",
     });
     const data = await resp.json();

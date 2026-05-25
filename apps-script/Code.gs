@@ -6,7 +6,10 @@ const SPREADSHEET_ID = "1ng_A3WyVDn6okvAJYBcxKscBruYdVcPCFXs6x-6XiMA";
 function doPost(e) {
   let body;
   try {
-    body = JSON.parse(e.postData.contents);
+    // Browser path: form sends URLSearchParams `payload=<json>` to avoid CORS preflight.
+    // CLI/curl path: raw JSON body via e.postData.contents (backwards-compatible).
+    const raw = (e.parameter && e.parameter.payload) || (e.postData && e.postData.contents);
+    body = JSON.parse(raw);
   } catch (err) {
     return jsonOut({ ok: false, error: "bad_json" });
   }
