@@ -14,7 +14,7 @@ export function parseGirafull(html: string): PriceResult {
       const node = candidates.find((d) => d && d["@type"] === "Product");
       if (node && node.name && node.offers) {
         const offer = Array.isArray(node.offers) ? node.offers[0] : node.offers;
-        const price = Number(offer?.price);
+        const price = Number(String(offer?.price).replace(/,/g, ""));
         if (price > 0) {
           return {
             ok: true,
